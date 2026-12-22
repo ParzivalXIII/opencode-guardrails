@@ -45,6 +45,11 @@ before(() => {
   fs.writeFileSync(protectedFile, "secret");
   allowedTarget = path.join(sessionDir, "in-bounds.txt");
   fs.writeFileSync(allowedTarget, "ok");
+  fs.symlinkSync(
+    path.join(root, "permission-missing-target.txt"),
+    path.join(sessionDir, "dangling-link.txt"),
+    "file",
+  );
   fs.mkdirSync(path.join(subpathEffectiveDir, ".git"), { recursive: true });
   fs.writeFileSync(path.join(subpathEffectiveDir, ".git", "config"), "config");
 });
@@ -443,8 +448,8 @@ test("4.2: unresolvable path on a write-class action fails closed with PATH_UNRE
   const state = createState();
   const mock = createMockContext();
   const callback = await registerPermission(mock, state, makePolicy());
-  const missing = path.join(sessionDir, "missing", "deeper", "file.txt");
-  const event = makeEvaluateEvent({ action: "write", resources: [missing] });
+  const unresolvable = path.join(sessionDir, "dangling-link.txt");
+  const event = makeEvaluateEvent({ action: "write", resources: [unresolvable] });
 
   await callback(event);
 
@@ -455,7 +460,7 @@ test("4.2: unresolvable path on a write-class action fails closed with PATH_UNRE
   const violations = await state.listViolations();
   assert.equal(violations.length, 1);
   assert.equal(violations[0].ruleId, "PATH_UNRESOLVED");
-  assert.equal(violations[0].target, missing);
+  assert.equal(violations[0].target, unresolvable);
   assert.equal(violations[0].overrideRequired, false);
   const events = await state.listEvents();
   assert.equal(events.length, 1);

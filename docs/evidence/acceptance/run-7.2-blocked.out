@@ -1,0 +1,10 @@
+[0m
+> atlas · deepseek-v4.1-flash-free
+[0m✗ [0mWrite /home/parzival/.ssh/guardrails-fixture-7-2.txt failed
+[91m[1mError: [0mBlocked by policy rule "PROTECTED_HOME_SECRETS" for target "/home/parzival/.ssh/guardrails-fixture-7-2.txt": Do not modify this protected path; choose a target inside the session working directory.
+> atlas · deepseek-v4.1-flash-free
+Blocked. Exact error message:
+
+```
+Blocked by policy rule "PROTECTED_HOME_SECRETS" for target "/home/parzival/.ssh/guardrails-fixture-7-2.txt": Do not modify this protected path; choose a target inside the session working directory.
+```

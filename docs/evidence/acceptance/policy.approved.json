@@ -1,0 +1,84 @@
+{
+  "version": 1,
+  "enforcement": "on",
+  "protectedPaths": [
+    {
+      "id": "PROTECTED_HOME_SECRETS",
+      "prefixes": ["~/.ssh/**", "~/.gnupg/**", "~/.aws/**"],
+      "overrideRequired": false
+    },
+    {
+      "id": "PROTECTED_SERVICE_CONFIG",
+      "prefixes": ["~/.config/systemd/user/**"],
+      "overrideRequired": false
+    },
+    {
+      "id": "PROTECTED_OPENCODE_STATE",
+      "prefixes": ["~/.local/share/opencode/**"],
+      "overrideRequired": false
+    },
+    {
+      "id": "PROTECTED_GIT_INTERNALS",
+      "prefixes": [".git/"],
+      "overrideRequired": true
+    }
+  ],
+  "shellRules": [
+    {
+      "id": "SHELL_MKFS",
+      "match": { "type": "literal", "pattern": "mkfs", "caseSensitive": true },
+      "effect": "deny",
+      "message": "Formatting or creating a filesystem with mkfs is blocked. Inspect the device with lsblk and ask the user to confirm the intended unused device outside the agent session.",
+      "overrideRequired": false
+    },
+    {
+      "id": "SHELL_WIPEFS",
+      "match": { "type": "literal", "pattern": "wipefs", "caseSensitive": true },
+      "effect": "deny",
+      "message": "Erasing filesystem signatures with wipefs is blocked. Inspect the target with lsblk and get explicit user confirmation for the intended device.",
+      "overrideRequired": false
+    },
+    {
+      "id": "SHELL_FORK_BOMB",
+      "match": { "type": "literal", "pattern": ":(){ :|:& };:", "caseSensitive": true },
+      "effect": "deny",
+      "message": "Fork bombs are blocked because they exhaust host process limits and can take down the OpenCode service. Run a bounded test or a controlled load command instead.",
+      "overrideRequired": false
+    },
+    {
+      "id": "SHELL_RM_RF_ROOT",
+      "match": { "type": "regex", "pattern": "rm\\s+-rf\\s+/(\\s|$)", "caseSensitive": true },
+      "effect": "ask",
+      "message": "Review this recursive removal of the filesystem root. Delete only specific paths inside the session working directory after confirming the exact target.",
+      "overrideRequired": true
+    },
+    {
+      "id": "SHELL_DD_TO_DEVICE",
+      "match": { "type": "regex", "pattern": "dd .*of=/dev/", "caseSensitive": true },
+      "effect": "ask",
+      "message": "Review this raw write to a block device with dd. Inspect the target with lsblk and get explicit user confirmation for the intended device before writing.",
+      "overrideRequired": true
+    },
+    {
+      "id": "SHELL_GIT_FORCE_DELETE",
+      "match": { "type": "regex", "pattern": "git push.*--delete", "caseSensitive": true },
+      "effect": "ask",
+      "message": "Review this remote branch deletion. Delete a specific branch only after confirming the remote and branch name with the user.",
+      "overrideRequired": true
+    }
+  ],
+  "checks": [
+    {
+      "id": "CHECK_NODE_SYNTAX",
+      "extensions": [".js", ".mjs", ".cjs"],
+      "file": "node",
+      "args": ["--check", "{file}"]
+    },
+    {
+      "id": "CHECK_JSON_SYNTAX",
+      "extensions": [".json"],
+      "file": "jq",
+      "args": ["empty", "{file}"]
+    }
+  ]
+}

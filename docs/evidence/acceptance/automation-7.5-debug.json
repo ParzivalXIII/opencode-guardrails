@@ -1,0 +1,1 @@
+{"action": {"type": "code", "args": {"dir": "/tmp/opencode/guardrails-acceptance/blocked-project/bulk", "count": 2}, "code": "const r = await tools.guardrails_bulk_write({ dir: input.args.dir, count: input.args.count }); console.log(\"RESULT \" + JSON.stringify(r)); return;"}}

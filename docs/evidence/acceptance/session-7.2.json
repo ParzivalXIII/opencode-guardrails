@@ -1,0 +1,1 @@
+{"data":{"id":"ses_d63879b9effeGN63FNY3vo4qJd","projectID":"a03db874994f6714f90d86a2c9fdb59bae8d6511","cost":0,"tokens":{"input":0,"output":0,"reasoning":0,"cache":{"read":0,"write":0}},"time":{"created":1797921465445,"updated":1797921465445},"title":"guardrails 7.2 blocked fixture","location":{"directory":"/tmp/opencode/guardrails-acceptance/blocked-project"}}}

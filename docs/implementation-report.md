@@ -74,7 +74,7 @@ Package (all part of this change; repo has no prior commits):
 
 Modified during live acceptance: `openspec/changes/add-opencode-guardrails/tasks.md` checkboxes;
 `policy.json` temporarily edited for 7.3/7.4/7.7 fixtures and restored byte-identical to the approved
-matrix; all temp projects under `/tmp/opencode/guardrails-acceptance/` removed except evidence logs.
+matrix; all temp projects under `/tmp/opencode/guardrails-acceptance/` removed, and the evidence logs promoted to `docs/evidence/acceptance/` before the `/tmp` directory was purged.
 No `src/`, `test/`, or `index.ts` code was modified during acceptance (no implementation fix was made).
 
 ## 3. Verified API contracts
@@ -143,7 +143,7 @@ binaries/slot skipping, status read-only projection, and sensitive-field filteri
 ### 7.1 Baseline, install, activation — PASS (with logging limitation)
 
 - Baseline (PID 127371, VmRSS 439,264 kB; DB 375,091,200 B; WAL 4,210,672 B; SHM 32,768 B; plugin
-  `kv` prefix rows 0) recorded in `/tmp/opencode/guardrails-acceptance/baseline.txt`.
+  `kv` prefix rows 0) recorded in `docs/evidence/acceptance/baseline.txt`.
 - Symlink created, service restarted (`opencode service restart`); API and CLI report `2.6.6`;
   `opencode plugin list` shows `opencode-guardrails local /home/parzival/.config/opencode/plugins/opencode-guardrails`.
 - `guardrails_status`: `{"status":"active","reason":null,"pluginVersion":"0.1.0","runtimeVersion":"2.6.6","policyVersion":"1","hooks":["event.subscribe","tool.execute.before","permission.evaluate","tool.execute.after"]}` with approved categories and usage counters.

@@ -5,7 +5,6 @@ export type PathResolutionFailureReason =
   | "invalid_input"
   | "invalid_session_dir"
   | "session_dir_unresolvable"
-  | "parent_missing"
   | "unresolvable";
 
 export interface ResolvedPath {
@@ -26,7 +25,12 @@ export type PathResolution = ResolvedPath | UnresolvedPath;
 
 type WalkResult =
   | { ok: true; resolved: string; existed: boolean }
-  | { ok: false; reason: "parent_missing" | "unresolvable"; detail: string };
+  | { ok: false; reason: "unresolvable"; detail: string };
+
+type PrefixResolution =
+  | { kind: "complete"; resolved: string }
+  | { kind: "missing"; ancestor: string; remainder: string[] }
+  | { kind: "error"; detail: string };
 
 function errorCode(error: unknown): string | undefined {
   if (typeof error === "object" && error !== null && "code" in error) {
@@ -36,8 +40,13 @@ function errorCode(error: unknown): string | undefined {
   return undefined;
 }
 
-function walkPath(raw: string, base: string): WalkResult {
-  const tokens = raw.split(path.sep);
+/**
+ * Walk path components while every component exists, realpath'ing each one so
+ * symlinks are followed before any `..` applies. Returns the first genuinely
+ * absent component and the deepest existing (real) ancestor, or an error for
+ * genuinely unresolvable conditions (non-ENOENT IO errors, dangling symlink).
+ */
+function resolveExistingPrefix(tokens: string[], base: string): PrefixResolution {
   let current = base;
 
   for (let index = 0; index < tokens.length; index += 1) {
@@ -59,15 +68,15 @@ function walkPath(raw: string, base: string): WalkResult {
       const code = errorCode(error);
       if (code !== "ENOENT") {
         return {
-          ok: false,
-          reason: "unresolvable",
+          kind: "error",
           detail: `realpath failed for ${candidate} (${code ?? "unknown error"})`,
         };
       }
     }
 
-    // realpath reported ENOENT. Distinguish an absent leaf from a dangling symlink
-    // (which could redirect a write elsewhere) and from a missing intermediate chain.
+    // realpath reported ENOENT. A dangling symlink is still unresolvable
+    // (following it could redirect an operation elsewhere); otherwise this is
+    // the first genuinely absent component.
     let danglingSymlink = false;
     try {
       fs.lstatSync(candidate);
@@ -76,34 +85,56 @@ function walkPath(raw: string, base: string): WalkResult {
       const statCode = errorCode(statError);
       if (statCode !== "ENOENT") {
         return {
-          ok: false,
-          reason: "unresolvable",
+          kind: "error",
           detail: `stat failed for ${candidate} (${statCode ?? "unknown error"})`,
         };
       }
     }
     if (danglingSymlink) {
       return {
-        ok: false,
-        reason: "unresolvable",
+        kind: "error",
         detail: `dangling symlink at ${candidate}`,
       };
     }
 
-    const remaining = tokens
-      .slice(index + 1)
-      .filter((part) => part !== "" && part !== ".");
-    if (remaining.length > 0) {
-      return {
-        ok: false,
-        reason: "parent_missing",
-        detail: `missing parent component: ${candidate}`,
-      };
-    }
-    return { ok: true, resolved: path.join(current, token), existed: false };
+    return { kind: "missing", ancestor: current, remainder: tokens.slice(index) };
   }
 
-  return { ok: true, resolved: current, existed: true };
+  return { kind: "complete", resolved: current };
+}
+
+/**
+ * Resolve a path per design D4: realpath the deepest existing ancestor, append
+ * the remaining non-existent components lexically, and normalize. A normalized
+ * path that lands back in existing territory is re-walked so symlinks there are
+ * still resolved before protected-path matching.
+ */
+function walkPath(raw: string, base: string): WalkResult {
+  const first = resolveExistingPrefix(raw.split(path.sep), base);
+  if (first.kind === "error") {
+    return { ok: false, reason: "unresolvable", detail: first.detail };
+  }
+  if (first.kind === "complete") {
+    return { ok: true, resolved: first.resolved, existed: true };
+  }
+
+  const normalized = path.normalize(path.join(first.ancestor, ...first.remainder));
+  const root = path.parse(normalized).root;
+  const second = resolveExistingPrefix(
+    normalized.split(path.sep),
+    root === "" ? path.sep : root,
+  );
+  if (second.kind === "error") {
+    return { ok: false, reason: "unresolvable", detail: second.detail };
+  }
+  if (second.kind === "complete") {
+    return { ok: true, resolved: second.resolved, existed: true };
+  }
+  return {
+    ok: true,
+    resolved: path.normalize(path.join(second.ancestor, ...second.remainder)),
+    existed: false,
+  };
 }
 
 function resolveSessionDir(
@@ -158,10 +189,12 @@ function resolveSessionDir(
  * Resolve a tool input path against a caller-supplied session working directory.
  * Never consults `process.cwd()`. Relative inputs start at the resolved session
  * directory; absolute inputs start at the filesystem root. Symlinks are resolved
- * before `..` segments are applied. A non-existent leaf with an existing parent is
- * a successful resolution with `existed: false`; any unresolved parent chain,
- * dangling symlink, or operating-system failure returns `{ ok: false }` so the
- * caller can fail closed.
+ * before `..` segments are applied. Per design D4, the deepest existing ancestor
+ * is realpath'd and non-existent remainder components are appended lexically
+ * (`existed: false` when the full target does not exist). Only genuinely
+ * unresolvable inputs — invalid strings, unusable session directories, dangling
+ * symlinks, or operating-system resolution errors — return `{ ok: false }` so
+ * the caller can fail closed.
  */
 export function resolveTargetPath(raw: string, sessionDir: string): PathResolution {
   if (typeof raw !== "string" || raw.length === 0 || raw.includes("\0")) {

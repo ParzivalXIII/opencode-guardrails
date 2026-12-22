@@ -48,6 +48,11 @@ before(() => {
   // Symlinks inside the session directory pointing at protected fixtures.
   fs.symlinkSync(protectedDir, path.join(sessionDir, "protected-link"), "dir");
   fs.symlinkSync(protectedFile, path.join(sessionDir, "secret-link.txt"), "file");
+  fs.symlinkSync(
+    path.join(root, "evaluate-missing-target.txt"),
+    path.join(sessionDir, "dangling-link.txt"),
+    "file",
+  );
 });
 
 after(() => {
@@ -306,21 +311,59 @@ test("non-existent session-relative prefix still matches via lexical fallback", 
 test("unresolved paths fail closed with PATH_UNRESOLVED", () => {
   const policy = makePolicy();
 
-  const missingParent = path.join(sessionDir, "missing", "deeper", "file.txt");
-  const absolute = evaluateFileOperation(policy, missingParent, sessionDir, "write");
+  const dangling = path.join(sessionDir, "dangling-link.txt");
+  const absolute = evaluateFileOperation(policy, dangling, sessionDir, "write");
   assert.equal(absolute.kind, "deny");
   assert.equal(absolute.record?.ruleId, "PATH_UNRESOLVED");
-  assert.equal(absolute.record?.target, missingParent);
+  assert.equal(absolute.record?.target, dangling);
   assert.equal(absolute.record?.overrideRequired, false);
   assert.match(absolute.record?.remediation ?? "", /resolve the path to a real location/i);
   assert.match(absolute.message ?? "", /PATH_UNRESOLVED/);
-  assert.ok(absolute.message?.includes(missingParent));
+  assert.ok(absolute.message?.includes(dangling));
   assert.ok(absolute.message?.includes(absolute.record?.remediation ?? ""));
 
-  const relative = evaluateFileOperation(policy, "missing/new.txt", sessionDir, "edit");
+  const relative = evaluateFileOperation(policy, "dangling-link.txt", sessionDir, "edit");
   assert.equal(relative.kind, "deny");
   assert.equal(relative.record?.ruleId, "PATH_UNRESOLVED");
-  assert.equal(relative.record?.target, "missing/new.txt");
+  assert.equal(relative.record?.target, "dangling-link.txt");
+});
+
+test("missing intermediate directories resolve via deepest-existing-ancestor and are allowed", () => {
+  const policy = makePolicy();
+
+  const relative = evaluateFileOperation(policy, "missing/deeper/file.txt", sessionDir, "write");
+  assert.deepEqual(relative, { kind: "allow" });
+
+  const freshNested = path.join(sessionDir, "fresh-dir", "new-sub", "file.txt");
+  const absolute = evaluateFileOperation(policy, freshNested, sessionDir, "write");
+  assert.deepEqual(absolute, { kind: "allow" });
+});
+
+test("missing-chain target under a protected prefix is still denied", () => {
+  const policy = makePolicy();
+  const target = path.join(protectedDir, "newdir", "file.ts");
+
+  const decision = evaluateFileOperation(policy, target, sessionDir, "write");
+
+  assert.equal(decision.kind, "deny");
+  assert.equal(decision.record?.ruleId, "protect-fixture");
+  assert.equal(decision.record?.target, target);
+  assert.equal(decision.record?.overrideRequired, false);
+});
+
+test("missing remainder under a symlinked ancestor resolves to the real protected target and is denied", () => {
+  const policy = makePolicy();
+
+  const decision = evaluateFileOperation(
+    policy,
+    "protected-link/newdir/file.ts",
+    sessionDir,
+    "write",
+  );
+
+  assert.equal(decision.kind, "deny");
+  assert.equal(decision.record?.ruleId, "protect-fixture");
+  assert.equal(decision.record?.target, path.join(protectedDir, "newdir", "file.ts"));
 });
 
 test("internal evaluation exceptions fail closed with ENGINE_ERROR and never throw", () => {

@@ -134,17 +134,53 @@ test("resolves a non-existent leaf whose parent exists with existed false", () =
   assert.equal(result.existed, false);
 });
 
-test("fails closed when the parent chain is missing", () => {
+test("missing intermediate directories resolve via deepest-existing-ancestor", () => {
   const direct = resolveTargetPath("missing/new.txt", sessionDir);
-  assert.equal(direct.ok, false);
-  if (direct.ok) return;
-  assert.equal(direct.reason, "parent_missing");
-  assert.equal("resolved" in direct, false);
+  assert.equal(direct.ok, true);
+  if (!direct.ok) return;
+  assert.equal(direct.resolved, path.join(sessionDir, "missing", "new.txt"));
+  assert.equal(direct.existed, false);
 
   const nested = resolveTargetPath("missing/deeper/new.txt", sessionDir);
-  assert.equal(nested.ok, false);
-  if (nested.ok) return;
-  assert.equal(nested.reason, "parent_missing");
+  assert.equal(nested.ok, true);
+  if (!nested.ok) return;
+  assert.equal(nested.resolved, path.join(sessionDir, "missing", "deeper", "new.txt"));
+  assert.equal(nested.existed, false);
+});
+
+test("resolves a file in a fresh nested directory inside the session (new-directory creation)", () => {
+  const result = resolveTargetPath("fresh-dir/new-sub/file.txt", sessionDir);
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  assert.equal(result.resolved, path.join(sessionDir, "fresh-dir", "new-sub", "file.txt"));
+  assert.equal(result.existed, false);
+  assert.equal(isPathInside(result.resolved, sessionDir), true);
+});
+
+test("missing-chain target under a protected prefix still resolves to the protected location", () => {
+  const result = resolveTargetPath("../../protected/newdir/file.ts", sessionDir);
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  assert.equal(result.resolved, path.join(protectedDir, "newdir", "file.ts"));
+  assert.equal(result.existed, false);
+  assert.equal(isPathInside(result.resolved, sessionDir), false);
+  assert.equal(isPathInside(result.resolved, protectedDir), true);
+
+  const absolute = resolveTargetPath(path.join(protectedDir, "newdir", "file.ts"), sessionDir);
+  assert.equal(absolute.ok, true);
+  if (!absolute.ok) return;
+  assert.equal(absolute.resolved, path.join(protectedDir, "newdir", "file.ts"));
+  assert.equal(absolute.existed, false);
+});
+
+test("missing remainder under a symlinked existing ancestor resolves to the true location", () => {
+  const result = resolveTargetPath("protected-link/newdir/new-file.ts", sessionDir);
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  assert.equal(result.resolved, path.join(protectedDir, "newdir", "new-file.ts"));
+  assert.equal(result.existed, false);
+  assert.equal(isPathInside(result.resolved, sessionDir), false);
+  assert.equal(isPathInside(result.resolved, protectedDir), true);
 });
 
 test("fails closed on a dangling symlink leaf", () => {
@@ -179,6 +215,7 @@ test("rejects invalid inputs and unusable session directories", () => {
 test("containment check: in-bounds paths are true", () => {
   assert.equal(isPathInside(path.join(sessionDir, "sub", "existing.txt"), sessionDir), true);
   assert.equal(isPathInside(path.join(sessionDir, "sub", "new-file.txt"), sessionDir), true);
+  assert.equal(isPathInside(path.join(sessionDir, "missing", "x.txt"), sessionDir), true);
   assert.equal(isPathInside(sessionDir, sessionDir), true);
   assert.equal(isPathInside(protectedFile, protectedDir), true);
 });
@@ -199,11 +236,11 @@ test("containment check: escaped and symlink-escaped paths are false", () => {
   );
   assert.equal(isPathInside(path.join(sessionDir, "secret-link.txt"), sessionDir), false);
   assert.equal(isPathInside(`${sessionDir}/other-link/../neighbor.txt`, sessionDir), false);
+  assert.equal(isPathInside(path.join(root, "missing", "x.txt"), sessionDir), false);
 });
 
 test("containment check: unresolvable paths are false", () => {
   assert.equal(isPathInside("relative.txt", sessionDir), false);
-  assert.equal(isPathInside(path.join(root, "missing", "x.txt"), sessionDir), false);
   assert.equal(isPathInside(path.join(sessionDir, "dangling-link.txt"), sessionDir), false);
 });
 
@@ -263,7 +300,11 @@ test("toSessionRelativeTarget returns relative inside, absolute outside, and unc
   );
   assert.equal(
     toSessionRelativeTarget("missing/deeper/file.txt", sessionDir),
-    "missing/deeper/file.txt",
+    path.join("missing", "deeper", "file.txt"),
+  );
+  assert.equal(
+    toSessionRelativeTarget("dangling-link.txt", sessionDir),
+    "dangling-link.txt",
   );
   assert.equal(toSessionRelativeTarget(protectedFile, null), protectedFile);
 });

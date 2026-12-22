@@ -1,0 +1,12 @@
+baseline_time=2026-12-22T06:33:49Z
+server_pid=127371
+server_version=2.6.6
+service_status=http://127.0.0.1:49374
+proc_VmSize:	 7029352 kB
+proc_VmHWM:	  538476 kB
+proc_VmRSS:	  439264 kB
+file_/home/parzival/.local/share/opencode/opencode.db=375091200
+file_/home/parzival/.local/share/opencode/opencode.db-wal=4210672
+file_/home/parzival/.local/share/opencode/opencode.db-shm=32768
+kv_prefix_rows=0
+kv_prefix_value_bytes=0
