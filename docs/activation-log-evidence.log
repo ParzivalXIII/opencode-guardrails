@@ -1,0 +1,5 @@
+server listening on http://127.0.0.1:49380
+server password 1Rm9QOMQLlr_STat40Smawqm_bcb1_VC6O2hthsoto0
+{"event":"guardrails.activation","pluginId":"opencode-guardrails","pluginVersion":"0.1.0","policyVersion":"1","hooks":["event.subscribe","tool.execute.before","permission.evaluate","tool.execute.after"],"status":"active","location":"/home/parzival/Projects/opencode-guardrails"}
+{"event":"guardrails.policy.frozen","pluginId":"opencode-guardrails","pluginVersion":"0.1.0","policyVersion":"1","location":"/home/parzival/Projects/opencode-guardrails","message":"policy change frozen until service restart"}
+{"event":"guardrails.activation","pluginId":"opencode-guardrails","pluginVersion":"0.1.0","policyVersion":"1","hooks":["event.subscribe","tool.execute.before","permission.evaluate","tool.execute.after"],"status":"active","location":"/home/parzival/Projects/opencode-guardrails"}

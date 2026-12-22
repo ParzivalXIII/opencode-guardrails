@@ -1,0 +1,13 @@
+{
+  "name": "opencode-guardrails-probe",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Throwaway observational probe plugin verifying OpenCode v2.6.6 plugin contracts",
+  "type": "module",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "dependencies": {
+    "@opencode/plugin": "2.6.6"
+  }
+}
