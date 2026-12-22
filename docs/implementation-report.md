@@ -52,7 +52,7 @@ Package (all part of this change; repo has no prior commits):
 |---|---|
 | `index.ts` | Plugin entry, activation sequence, policy-epoch freeze, activation/frozen logging |
 | `src/policy.ts` | Policy schema/validation, path and shell evaluation, fail-closed engine errors |
-| `src/paths.ts` | Session-relative/absolute resolution, symlink realpath, `..`, fail-closed |
+| `src/paths.ts` | Session-relative/absolute resolution, symlink realpath, `..`, deepest-existing-ancestor, fail-closed |
 | `src/targets.ts` | Native write/edit/patch target extraction (freeform patch headers) |
 | `src/hooks.ts` | Ordered hook registry + single-leader observational event feed |
 | `src/enforce.ts` | `tool.execute.before` enforcement, violation persistence, Tool.Error rejection |
@@ -63,7 +63,7 @@ Package (all part of this change; repo has no prior commits):
 | `src/state.ts` | Bounded event/snapshot/violation/activation/policy state, coordination |
 | `src/status.ts` | Read-only `guardrails_status` tool and report projection |
 | `policy.json` | Approved v1 rule matrix (restored to approved state) |
-| `test/*.test.ts` | 12 test files, 181 tests |
+| `test/*.test.ts` | 12 test files, 187 tests |
 | `package.json`, `package-lock.json`, `tsconfig.json` | Package metadata, pinned `@opencode/plugin@2.6.6`, devDeps typescript/@types/node |
 | `docs/api-verification.md` | Phase 1 probe evidence and API contract matrix |
 | `docs/policy-rules.md` | Approved rule matrix, matcher semantics, rationale, procedure |
@@ -126,8 +126,10 @@ Full evidence is in `docs/api-verification.md` (probe rows (a)–(j) plus brief 
 
 Final run (after the Oracle remediation F1–F4 and all acceptance work):
 
-- `npm test` → `node --test test/*.test.ts`: **181 tests, 181 pass, 0 fail, 0 skipped, 0 todo**
-  (duration ~11.2 s). Baseline before remediation was 171; ten regression tests were added.
+- `npm test` → `node --test test/*.test.ts`: **187 tests, 187 pass, 0 fail, 0 skipped, 0 todo**
+  (duration ~9.6 s). Baseline before remediation was 171; ten regression tests were added during
+  Oracle remediation, and six more were added with the post-acceptance deepest-existing-ancestor
+  path-resolution fix (see §9 item 12).
 - `npx tsc --noEmit` → **exit 0**.
 - No system linter is available on the host; none was configured (`no eslint/shellcheck/ruff/biome/tsc`
   on PATH; local `typescript` devDependency used).
@@ -305,7 +307,7 @@ no checkbox changes). `guardrails_status`:
   `lastActivity:"2026-12-22T07:03:10.336Z"`, `activationStatus:"active"`, `lastTool:"edit"`,
   `lastEnforcement:"allow allowed"`, `lastCheckOutcome:"1 passed"`, `warnings:[]`.
 
-Final `npm test`: 181/181 pass, 0 fail; `npx tsc --noEmit`: exit 0.
+Final `npm test`: 187/187 pass, 0 fail; `npx tsc --noEmit`: exit 0.
 
 ## 8. Brief §14 DoD coverage
 
@@ -330,7 +332,7 @@ explicit limitation:
 | No sensitive payload retention | State tests (allowlist); live records contain identifiers/targets/summaries only → PASS |
 | Quality checks scoped to completed write/edit/patch, shell unclaimed, no auto-fix/sweeps | Unit tests; live quality events → PASS |
 | Resource measurements recorded, no unmeasured efficiency claim | 7.8 table → PASS |
-| Tests green + typecheck | 181/181 pass; `tsc --noEmit` exit 0 → PASS |
+| Tests green + typecheck | 187/187 pass; `tsc --noEmit` exit 0 → PASS |
 | Probe results documented | `docs/api-verification.md` rows (a)–(j) and §3 areas → PASS |
 | Operations/rollback docs + final report | `docs/operations.md`, this report → PASS |
 
@@ -393,12 +395,31 @@ explicit limitation:
 11. **Service restart behavior:** `opencode service restart` interrupts an in-flight agent turn
     (session auto-continues with a synthetic notice after the new process starts; the systemd timer
     restarts the server if the restart CLI is interrupted). No unit files were edited.
+12. **Fixed — `PATH_UNRESOLVED` false positive on new-directory creation (caught post-acceptance
+    by Atlas's `write`).** A write to a target whose intermediate directory did not exist yet
+    (`openspec/specs/plugin-activation/spec.md`) was rejected with `PATH_UNRESOLVED`
+    ("missing parent component"). Root cause: `resolveTargetPath` required the immediate parent
+    to exist, an over-strict check deviating from design **D4** ("realpath the deepest existing
+    ancestor"). Fixed in `src/paths.ts` by implementing D4: realpath the deepest existing
+    ancestor, append remaining non-existent components lexically, and `path.normalize`; unresolved
+    failure remains only for invalid inputs, unusable session directories, dangling symlinks, and
+    resolution IO errors. Protected matching cannot be bypassed: missing chains under a protected
+    prefix and missing remainders under a symlinked ancestor still resolve to the true protected
+    location and produce `deny` (regression tests in `test/paths.test.ts` and
+    `test/evaluate.test.ts`; unresolvable fixtures in `test/permission.test.ts` and
+    `test/quality.test.ts` now use a dangling symlink). Live verification after
+    `opencode service restart` (PID 174016): session `ses_d631f56e9ffeMQ9YNWgSMEjRMu` in
+    `/tmp/opencode/guardrails-d4-verify` created `fresh-dir-d4-a/file.txt` successfully
+    (tool output "Created file successfully"; snapshot `lastEnforcement:"allow allowed"`), and
+    session `ses_d631e7c6effeyqp1SO33qIWdNo` attempting to write
+    `/home/parzival/.ssh/guardrails-fixture-d4-verify.txt` was denied with `PROTECTED_HOME_SECRETS`
+    (canonical violation timestamp `2026-12-22T08:32:41.059Z`; target absent). Temp project removed.
 
 ## 10. Oracle audit findings and remediation (2026-12-22)
 
 An independent Oracle audit returned APPROVE WITH FINDINGS (F1–F4). All four findings were closed;
-OpenSpec task checkboxes were not edited (still 27/27). Final suite: **181 tests, 181 pass, 0 fail,
-0 skipped, 0 todo**; `npx tsc --noEmit` exit 0.
+OpenSpec task checkboxes were not edited (still 27/27). Final suite: **187 tests, 187 pass, 0 fail,
+0 skipped, 0 todo**; `npx tsc --noEmit` exit 0 (see §9 item 12 for the six later regression tests).
 
 ### F1 (Major) — session `subpath` semantics (directory authoritative)
 

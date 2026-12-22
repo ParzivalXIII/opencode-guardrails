@@ -62,6 +62,11 @@ before(() => {
   fs.writeFileSync(notesFile, "plain text\n");
   fs.mkdirSync(protectedDir, { recursive: true });
   fs.writeFileSync(protectedFile, "secret");
+  fs.symlinkSync(
+    path.join(root, "quality-missing-target.js"),
+    path.join(sessionDir, "dangling-link.js"),
+    "file",
+  );
 });
 
 after(() => {
@@ -596,7 +601,7 @@ test("unresolvable target path is passed as null, skipped without spawning, and 
 
   const event = makeCompletedEvent({
     tool: "write",
-    input: { path: "missing-dir/child.js", content: "const x = 1;\n" },
+    input: { path: "dangling-link.js", content: "const x = 1;\n" },
   });
   await callback(event);
 
