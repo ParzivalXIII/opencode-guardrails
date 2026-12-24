@@ -69,10 +69,15 @@ Package (all part of this change; repo has no prior commits):
 | `docs/policy-rules.md` | Approved rule matrix, matcher semantics, rationale, procedure |
 | `docs/operations.md` | Install/restart/policy-edit/rollback/diagnostics guide |
 | `docs/implementation-report.md` | This report |
+| `README.md` | Human-facing project entry point, documentation map, and limitations summary |
 | `probe/` | Throwaway Phase 1 probe plugin source (reference only; not installed) |
-| `openspec/changes/add-opencode-guardrails/*` | Change artifacts; tasks 7.1–7.9 checked |
+| `openspec/specs/*` | Four durable main specs synced from the archived change (`plugin-activation`, `policy-enforcement`, `quality-gates`, `execution-observability`) |
+| `openspec/changes/archive/2026-12-22-add-opencode-guardrails/*` | Archived change artifacts (proposal, design, tasks, spec deltas); tasks 7.1–7.9 checked |
 
-Modified during live acceptance: `openspec/changes/add-opencode-guardrails/tasks.md` checkboxes;
+Documentation map: `README.md` is the entry point and links the operations, policy-rules,
+api-verification, implementation-report, activation-log-evidence, and `docs/evidence/` records.
+
+Modified during live acceptance: `openspec/changes/archive/2026-12-22-add-opencode-guardrails/tasks.md` checkboxes;
 `policy.json` temporarily edited for 7.3/7.4/7.7 fixtures and restored byte-identical to the approved
 matrix; all temp projects under `/tmp/opencode/guardrails-acceptance/` removed, and the evidence logs promoted to `docs/evidence/acceptance/` before the `/tmp` directory was purged.
 No `src/`, `test/`, or `index.ts` code was modified during acceptance (no implementation fix was made).

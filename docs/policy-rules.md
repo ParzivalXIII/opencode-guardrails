@@ -2,8 +2,10 @@
 
 Policy file: `policy.json` (repository root, beside `index.ts`), `version: 1`, `enforcement: "on"`.
 Implementation source of truth: `src/policy.ts` (`parsePolicy`, `evaluateFileOperation`,
-`evaluateShellCommand`); approved matrix: `openspec/changes/add-opencode-guardrails/design.md`
-(D7 and the Initial rule matrix).
+`evaluateShellCommand`); approved matrix:
+`openspec/changes/archive/2026-12-22-add-opencode-guardrails/design.md` (D7 and the Initial rule
+matrix). The durable main specs synced from the archived change live under `openspec/specs/`
+(`plugin-activation`, `policy-enforcement`, `quality-gates`, `execution-observability`).
 
 ## 1. Enabled rule matrix
 
@@ -41,8 +43,7 @@ violation record's `remediation`.
 ### Quality checks
 
 Configured in policy only for files modified by native `write`/`edit`/`patch` tool operations
-(runner and `execute.after` wiring are tasks 5.1/5.2; this task configures the rules and verifies
-the binaries below).
+(runner in `src/checks.ts`, `execute.after` wiring in `src/quality.ts`; host binaries verified below).
 
 | Rule id | Extensions | Executable | Args | Notes |
 |---|---|---|---|---|
@@ -59,7 +60,7 @@ the binaries below).
   as parsed command segments (split at `;`, `&&`, and pipes) — probe row 4. Matching therefore
   runs against **each segment AND the joined command**, so a split cannot hide a match and a
   pattern spanning segments can still be seen. `src/policy.ts:evaluateShellCommand` tests one
-  command string; the evaluate-hook layer (task 4.3) supplies segments and the joined command.
+  command string; `src/permission.ts` supplies segments and the joined command.
 - **Deny precedence / first match:** deny rules are listed before ask rules, and the first
   matching rule wins, so a `deny` literal takes precedence over any broad `ask` regex.
 - **`deny` is allowed only on literals.** Validation rejects `effect: "deny"` with
@@ -101,7 +102,7 @@ From the design matrix's "Kept capability-only (disabled)" column:
 | `~/.config/opencode/opencode.json` | Ambiguous: legitimate configuration workflow can touch it, and blocking it could break the user's own plugin/agent configuration. Left unconfigured. |
 | Blanket deny of any path outside the session directory | Deliberately not configured: the approved matrix's `../` row means traversal hardening (engine-enforced in `src/paths.ts`), not a blanket outside-session restriction. A blanket deny would be an invented broad restriction absent from the approved matrix; it may be added later only as an explicit schema feature with its own approval. |
 | Broad `sudo` / pipe / indirection shell families | Not-yet-classified patterns: no rule at all, so native behavior is unchanged. They are never hard-denied by guess. |
-| `tsc`, eslint, prettier, shellcheck, ruff, craftslint checks | Not on the host PATH; capability + tests only until installed and host-verified. Referencing them in policy now would only create false coverage / availability warnings; task 5.3 verifies availability handling. |
+| `tsc`, eslint, prettier, shellcheck, ruff, craftslint checks | Not on the host PATH; capability + tests only until installed and host-verified. Referencing them in policy now would only create false coverage / availability warnings; missing-binary availability handling is implemented in `src/checks.ts`. |
 | `/etc/**` and other unlisted destructive commands (for example `sudo rm -rf /var`) | No matching configured rule leaves the native decision untouched. |
 
 Nothing else is present in `policy.json`: the exact rule-id sets are asserted by

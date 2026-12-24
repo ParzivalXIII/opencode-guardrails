@@ -1,6 +1,7 @@
 # Operations — opencode-guardrails
 
 Operational guide for the `opencode-guardrails` global OpenCode v2.6.6 server plugin.
+See `README.md` at the repository root for the project entry point and documentation map.
 Validated against the live service on 2026-12-22 (see `docs/implementation-report.md`).
 
 ## 1. Layout and files
@@ -140,7 +141,7 @@ No systemd unit files or other global config are modified by install/rollback.
 
 ```bash
 cd /home/parzival/Projects/opencode-guardrails
-npm test                    # node --test test/*.test.ts (180 tests)
+npm test                    # node --test test/*.test.ts (187 tests)
 npx tsc --noEmit            # TypeScript typecheck (exit 0; local devDependency)
 ```
 
